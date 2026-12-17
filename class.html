@@ -13,7 +13,7 @@
 .field label{display:block;font-size:12px;color:var(--muted);font-family:var(--mono);letter-spacing:.06em;margin-bottom:5px}
 .field input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:3px;font-size:15px;background:#fff;outline:none}
 .field input:focus{border-color:var(--acc);box-shadow:0 0 0 4px rgba(180,57,26,.07)}
-.row{display:flex;gap:10px;align-items:center;margin-top:14px}
+.row{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}
 .msg{font-size:12.5px;color:var(--acc);min-height:18px;margin-top:10px}
 .wq{border-bottom:1px solid var(--line-2);padding:10px 0;display:flex;gap:10px;align-items:baseline;font-size:14px}
 .wq .v{font-family:var(--mono);font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:3px;padding:2px 8px;cursor:pointer;background:#fff}
@@ -25,6 +25,10 @@
 .kpis3 .kpi:last-child{border-right:0}
 .kpis3 b{display:block;font-family:var(--serif);font-size:32px;line-height:1}
 .kpis3 span{font-size:11px;color:var(--muted)}
+.cls{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line-2);padding:10px 0;font-size:14px}
+.cls b{font-family:var(--serif)}
+.cls span{font-size:12px;color:var(--muted)}
+.cls a{margin-left:auto;color:var(--acc);cursor:pointer;font-size:12.5px}
 </style>
 </head>
 <body>
@@ -53,19 +57,32 @@ const CORPUS = window.SX_CORPUS || [];
 const IDX = window.SXSearch.buildIndex(CORPUS);
 const DEVICE = (() => { let d = localStorage.getItem('sx-device'); if (!d) { d = 'd' + Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('sx-device', d); } return d; })();
 
-async function rpc(fn, body) {
-  const r = await fetch(`${CFG.url}/rest/v1/rpc/${fn}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'apikey': CFG.key },
-    body: JSON.stringify(body || {})
-  });
+let token = localStorage.getItem('sx-teacher-token') || '';
+let teacherEmail = localStorage.getItem('sx-teacher-email') || '';
+
+async function rpc(fn, body, useAuth) {
+  const headers = { 'content-type': 'application/json', 'apikey': CFG.key };
+  if (useAuth && token) headers['Authorization'] = 'Bearer ' + token;
+  const r = await fetch(`${CFG.url}/rest/v1/rpc/${fn}`, { method: 'POST', headers, body: JSON.stringify(body || {}) });
   const text = await r.text();
   let data; try { data = JSON.parse(text); } catch { data = text; }
   if (!r.ok) throw new Error(typeof data === 'string' ? data : (data.message || data.error || ('HTTP ' + r.status)));
   return data;
 }
 
-// 把问题归到教材概念（浏览器端）
+async function auth(mode, email, password) {
+  const path = mode === 'signup' ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password';
+  const r = await fetch(CFG.url + path, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'apikey': CFG.key },
+    body: JSON.stringify({ email, password }),
+  });
+  const text = await r.text();
+  let j; try { j = JSON.parse(text); } catch { j = {}; }
+  if (!r.ok) throw new Error(j.msg || j.error_description || j.error || ('HTTP ' + r.status));
+  return j;
+}
+
 const G = (() => {
   const stop = new Set('的了和是在有与就都而及或被把对从到为我你他她它们这那一个不'.split(''));
   const grams = (t) => { const s = String(t).replace(/[\s，。；：、！？""''（）()《》\-—]/g, ''); const o = []; for (let i = 0; i < s.length - 1; i++) o.push(s.slice(i, i + 2)); return o.filter((g) => !stop.has(g[0]) && !stop.has(g[1])); };
@@ -99,6 +116,7 @@ function shell(inner) {
   document.getElementById('tT').onclick = () => { mode = 'teacher'; renderTeacherGate(); };
 }
 
+// ---------- 学生 ----------
 function renderStudentGate() {
   shell(`<div class="box">
     <div class="field"><label>班号</label><input id="code" type="text" placeholder="如 2025级3班" autocomplete="off"></div>
@@ -106,39 +124,11 @@ function renderStudentGate() {
     <div class="row"><button class="btn accent" id="go">进入班级</button><span class="msg" id="msg"></span></div>
     <div class="tip" style="margin-top:14px">匿名：只存问题和时间，不记姓名、不记学号。</div>
   </div>`);
-  document.getElementById('go').onclick = doJoin;
-  document.getElementById('pwd').addEventListener('keydown', (e) => { if (e.key === 'Enter') doJoin(); });
-}
-function renderTeacherGate() {
-  shell(`<div class="box">
-    <div class="field"><label>班号</label><input id="code" type="text" placeholder="如 2025级3班" autocomplete="off"></div>
-    <div class="field"><label>密码</label><input id="pwd" type="password" placeholder="这个班的密码" autocomplete="off"></div>
-    <div class="row"><button class="btn accent" id="go">进入看板</button><span class="msg" id="msg"></span></div>
-    <div class="tip" style="margin-top:14px">还没有班级？先到下面建一个。</div>
-  </div>
-  <div class="box">
-    <div class="kicker" style="margin:0 0 8px">新建班级</div>
-    <div class="field"><label>班号</label><input id="nc" type="text" placeholder="如 2025级3班" autocomplete="off"></div>
-    <div class="field"><label>班级名（可不填）</label><input id="nn" type="text" placeholder="如 思想道德与法治" autocomplete="off"></div>
-    <div class="field"><label>密码（至少 4 位）</label><input id="np" type="password" placeholder="如 sixiang2026" autocomplete="off"></div>
-    <div class="row"><button class="btn" id="create">创建</button><span class="msg" id="msg2"></span></div>
-  </div>`);
-  document.getElementById('go').onclick = doJoin;
-  document.getElementById('create').onclick = async () => {
-    const code = document.getElementById('nc').value.trim();
-    const name = document.getElementById('nn').value.trim();
-    const pwd = document.getElementById('np').value.trim();
-    const m = document.getElementById('msg2');
-    if (!code || !pwd) { m.textContent = '班号和密码都要填'; return; }
-    try {
-      const j = await rpc('create_class', { p_code: code, p_name: name || code, p_password: pwd });
-      if (j.ok) { m.textContent = '已创建，正在进入…'; sessionStorage.setItem('sx-class', code); sessionStorage.setItem('sx-pass', pwd); renderTeacherBoard(code, pwd); }
-      else m.textContent = j.error || '创建失败';
-    } catch (e) { m.textContent = '创建失败：' + e.message; }
-  };
+  document.getElementById('go').onclick = doJoinStudent;
+  document.getElementById('pwd').addEventListener('keydown', (e) => { if (e.key === 'Enter') doJoinStudent(); });
 }
 
-async function doJoin() {
+async function doJoinStudent() {
   const code = document.getElementById('code').value.trim();
   const pwd = document.getElementById('pwd').value.trim();
   const m = document.getElementById('msg');
@@ -147,11 +137,103 @@ async function doJoin() {
     const j = await rpc('join_class', { p_code: code, p_password: pwd });
     if (!j.ok) { m.textContent = j.error || '班号或密码不对'; return; }
     sessionStorage.setItem('sx-class', code); sessionStorage.setItem('sx-pass', pwd);
-    if (mode === 'student') renderStudentWall(code, pwd); else renderTeacherBoard(code, pwd);
+    renderStudentWall(code, pwd);
   } catch (e) { m.textContent = '连接失败：' + e.message; }
 }
 
-// ---------- 学生：提问墙 + 检索 ----------
+// ---------- 教师：账号 ----------
+function renderTeacherGate() {
+  if (token) return renderTeacherHome();
+  shell(`<div class="box">
+    <div class="kicker" style="margin:0 0 8px">教师账号</div>
+    <div class="field"><label>邮箱</label><input id="em" type="email" placeholder="you@example.com" autocomplete="off"></div>
+    <div class="field"><label>密码（至少 6 位）</label><input id="pw" type="password" placeholder="教师账号密码" autocomplete="off"></div>
+    <div class="row">
+      <button class="btn accent" id="login">登录</button>
+      <button class="btn" id="signup">注册教师账号</button>
+      <span class="msg" id="msg"></span>
+    </div>
+    <div class="tip" style="margin-top:14px">每个教师一个账号，各自建自己的班；学生只用班号+密码，不需要账号。</div>
+  </div>`);
+  document.getElementById('login').onclick = () => doAuth('login');
+  document.getElementById('signup').onclick = () => doAuth('signup');
+}
+
+async function doAuth(kind) {
+  const email = document.getElementById('em').value.trim();
+  const password = document.getElementById('pw').value.trim();
+  const m = document.getElementById('msg');
+  if (!email || !password) { m.textContent = '邮箱和密码都要填'; return; }
+  try {
+    const j = await auth(kind, email, password);
+    if (kind === 'signup' && !j.access_token) {
+      m.textContent = '已注册，请先去邮箱点确认链接（或在 Supabase 关闭邮箱确认），然后再登录。';
+      return;
+    }
+    token = j.access_token || '';
+    teacherEmail = email;
+    localStorage.setItem('sx-teacher-token', token);
+    localStorage.setItem('sx-teacher-email', teacherEmail);
+    renderTeacherHome();
+  } catch (e) {
+    m.textContent = (kind === 'login' ? '登录失败：' : '注册失败：') + e.message;
+  }
+}
+
+function logout() {
+  token = ''; teacherEmail = '';
+  localStorage.removeItem('sx-teacher-token'); localStorage.removeItem('sx-teacher-email');
+  renderTeacherGate();
+}
+
+async function renderTeacherHome() {
+  shell(`<div class="box">
+    <div class="kicker" style="margin:0 0 8px">教师账号</div>
+    <div style="font-size:14px">${esc(teacherEmail)} <a id="out" style="color:var(--acc);cursor:pointer;margin-left:12px;font-size:12.5px">退出登录</a></div>
+  </div>
+  <div class="box">
+    <div class="kicker" style="margin:0 0 8px">我的班级</div>
+    <div id="my"><div class="tip">加载中…</div></div>
+  </div>
+  <div class="box">
+    <div class="kicker" style="margin:0 0 8px">新建班级</div>
+    <div class="field"><label>班号</label><input id="nc" type="text" placeholder="如 2025级3班" autocomplete="off"></div>
+    <div class="field"><label>班级名（可不填）</label><input id="nn" type="text" placeholder="如 思想道德与法治" autocomplete="off"></div>
+    <div class="field"><label>密码（至少 4 位）</label><input id="np" type="password" placeholder="如 sixiang2026" autocomplete="off"></div>
+    <div class="row"><button class="btn accent" id="create">创建</button><span class="msg" id="msg"></span></div>
+  </div>`);
+  document.getElementById('out').onclick = logout;
+  document.getElementById('create').onclick = async () => {
+    const code = document.getElementById('nc').value.trim();
+    const name = document.getElementById('nn').value.trim() || code;
+    const pwd = document.getElementById('np').value.trim();
+    const m = document.getElementById('msg');
+    if (!code || !pwd) { m.textContent = '班号和密码都要填'; return; }
+    try {
+      const j = await rpc('create_class', { p_code: code, p_name: name, p_password: pwd }, true);
+      if (j.ok) { sessionStorage.setItem('sx-class', code); sessionStorage.setItem('sx-pass', pwd); renderTeacherBoard(code, pwd); }
+      else m.textContent = j.error || '创建失败';
+    } catch (e) { m.textContent = '创建失败：' + e.message; }
+  };
+  loadMyClasses();
+  async function loadMyClasses() {
+    try {
+      const list = await rpc('list_my_classes', {}, true);
+      document.getElementById('my').innerHTML = list.length
+        ? list.map((c) => `<div class="cls"><b>${esc(c.code)}</b><span>${c.questions} 题</span><a data-code="${esc(c.code)}">进入看板</a></div>`).join('')
+        : '<div class="tip">还没有班级，先建一个。</div>';
+      document.querySelectorAll('#my a[data-code]').forEach((a) => a.onclick = () => {
+        // 看板只需要班号；提问墙的写操作仍用班号+密码
+        const pwd = prompt('再输入一次这个班的密码（用于读提问墙）：') || '';
+        if (pwd) renderTeacherBoard(a.dataset.code, pwd);
+      });
+    } catch (e) {
+      document.getElementById('my').innerHTML = '<div class="tip">加载失败：' + esc(e.message) + '</div>';
+    }
+  }
+}
+
+// ---------- 学生：提问墙 ----------
 async function renderStudentWall(code, pwd) {
   shell(`<div class="box">
     <div class="kicker" style="margin:0 0 8px">${esc(code)} · 匿名提问</div>
@@ -204,14 +286,15 @@ async function renderTeacherBoard(code, pwd) {
     <div class="kicker" style="margin:0 0 8px">${esc(code)} · 教师看板</div>
     <div style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="btn" id="refresh">刷新</button>
-      <a class="btn" href="app.html">返回统一入口</a>
+      <button class="btn" id="back">返回我的班级</button>
     </div>
-    <div class="tip" style="margin-top:10px">学生入口：把 <b>${esc(location.origin)}</b> 的 class.html 发给他们，让他们输班号和密码。</div>
+    <div class="tip" style="margin-top:10px">学生入口：<b>${esc(location.origin + location.pathname.replace(/class\.html$/, '') + 'class.html')}</b>，让学生输班号和密码。</div>
   </div>
   <div class="kpis3"><div class="kpi"><b id="k">0</b><span>问题数</span></div><div class="kpi"><b id="v">0</b><span>总票数</span></div><div class="kpi"><b id="c">0</b><span>聚类</span></div></div>
   <div class="box"><div class="kicker" style="margin:0 0 8px">建议先讲这三个</div><ol id="picks" style="margin:0;padding-left:20px;font-size:14px"></ol></div>
   <div id="clusters"></div>`);
   document.getElementById('refresh').onclick = load;
+  document.getElementById('back').onclick = renderTeacherHome;
   await load();
   async function load() {
     try {
@@ -228,11 +311,12 @@ async function renderTeacherBoard(code, pwd) {
   }
 }
 
-// 有会话则直接恢复
+// 恢复会话
 if (sessionStorage.getItem('sx-class') && sessionStorage.getItem('sx-pass')) {
-  // 默认回到学生端
+  mode = 'student';
   renderStudentWall(sessionStorage.getItem('sx-class'), sessionStorage.getItem('sx-pass'));
 } else {
+  mode = 'student';
   renderStudentGate();
 }
 </script>
