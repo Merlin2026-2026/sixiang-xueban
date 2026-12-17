@@ -1,0 +1,98 @@
+﻿<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>教师端 · 学生困惑看板</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar"><div class="topbar-in">
+  <div class="brand"><b>思政学伴</b><span>TEACHER VIEW</span></div>
+  <nav class="nav">
+    <a href="index.html">检索</a>
+    <a href="library.html">教材库</a>
+    <a href="dashboard.html" aria-current="page">教师看板</a>
+    <a href="diagnosis.html">作业诊断</a>
+    <a href="wall.html">提问墙</a>
+    <a href="about.html">项目说明</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+  <section class="hero" style="padding-bottom:6px">
+    <div class="kicker">02 — TEACHER VIEW</div>
+    <h1 class="display" style="font-size:clamp(28px,4vw,40px)">学生卡在哪里，<br>这一次看得见。</h1>
+    <p class="lede">演示数据：24 次提问。聚合统计，不关联姓名学号。</p>
+  </section>
+
+  <div class="kpis" id="kpis"></div>
+
+  <section class="panel">
+    <h2>高频困惑词</h2>
+    <div class="bars" id="terms"></div>
+  </section>
+
+  <section class="panel">
+    <h2>提问时段</h2>
+    <div class="hours" id="hours"></div>
+    <div class="hour-labels" id="hourLabels"></div>
+  </section>
+
+  <section class="panel">
+    <h2>搜不到的问题 · 最值得补进语料</h2>
+    <table class="list" id="nohit"></table>
+  </section>
+
+  <section class="panel">
+    <h2>主动转人工</h2>
+    <table class="list" id="hand"></table>
+  </section>
+
+  <section class="panel">
+    <h2>看板能做什么</h2>
+    <ol class="notes" style="padding-left:18px">
+      <li>高频词：这周反复卡住的，是哪几个概念。</li>
+      <li>搜不到：语料缺口清单，直接变成下一轮备课任务。</li>
+      <li>转人工：真正需要人回答的问题，不用老师从零筛选。</li>
+      <li>时段：学生是课前问、课后问，还是考前一晚才问。</li>
+    </ol>
+  </section>
+</main>
+
+<script src="stats.js"></script>
+<script>
+const S = window.SX_STATS || { total: 0, results: 0, nohit: 0, handoff: 0, nohitList: [], handoffList: [], hours: [], terms: [] };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+document.getElementById('kpis').innerHTML = `
+  <div class="kpi"><b>${S.total}</b><span>累计提问</span></div>
+  <div class="kpi"><b>${S.results}</b><span>检索到内容</span></div>
+  <div class="kpi"><b>${S.nohit}</b><span>搜不到</span></div>
+  <div class="kpi"><b>${S.handoff}</b><span>转人工</span></div>`;
+
+const terms = S.terms && S.terms.length ? S.terms : [];
+if (terms.length) {
+  const max = terms[0][1] || 1;
+  document.getElementById('terms').innerHTML = terms.map(([t, n]) =>
+    `<div class="bar-row"><span>${esc(t)}</span><i style="width:${(n / max) * 100}%"></i><em>${n}</em></div>`).join('');
+} else {
+  document.getElementById('terms').innerHTML = '<div style="color:var(--muted);font-size:13px">暂无词频数据</div>';
+}
+
+const hours = S.hours || new Array(24).fill(0);
+const maxH = Math.max(1, ...hours);
+document.getElementById('hours').innerHTML = hours.map((n, i) =>
+  `<div title="${i} 时 · ${n} 次" style="height:${Math.max(2, (n / maxH) * 100)}%"></div>`).join('');
+document.getElementById('hourLabels').innerHTML = hours.map((_, i) =>
+  `<span>${i % 3 === 0 ? i : ''}</span>`).join('');
+
+document.getElementById('nohit').innerHTML = (S.nohitList && S.nohitList.length)
+  ? S.nohitList.map((q, i) => `<tr><td>${String(i + 1).padStart(2, '0')}</td><td>${esc(q)}</td></tr>`).join('')
+  : '<tr><td></td><td style="color:var(--muted)">暂无</td></tr>';
+document.getElementById('hand').innerHTML = (S.handoffList && S.handoffList.length)
+  ? S.handoffList.map((q, i) => `<tr><td>${String(i + 1).padStart(2, '0')}</td><td>${esc(q)}</td></tr>`).join('')
+  : '<tr><td></td><td style="color:var(--muted)">暂无</td></tr>';
+</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>二维码 · 思政学伴</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar"><div class="topbar-in">
+  <div class="brand"><b>二维码</b><span>QR</span></div>
+  <nav class="nav"><a href="index.html">检索</a><a href="wall.html">提问墙</a></nav>
+</div></header>
+<main class="wrap">
+  <section class="hero" style="padding-bottom:6px">
+    <div class="kicker">SCAN</div>
+    <h1 class="display" style="font-size:clamp(24px,4vw,34px)">把网址变成二维码。</h1>
+    <p class="lede">粘贴部署后的网址，右键图片「另存为」，贴进 PPT 或打印。</p>
+  </section>
+  <div style="display:flex;gap:8px;margin:18px 0">
+    <input id="u" type="text" placeholder="https://你的用户名.github.io/sixiang-xueban/" style="flex:1;padding:12px;border:1px solid var(--line);border-radius:3px;font-size:14px">
+    <button id="go" style="padding:12px 18px;border:0;background:var(--ink);color:#fff;border-radius:3px;cursor:pointer">生成</button>
+  </div>
+  <div id="box" style="margin-top:20px"></div>
+</main>
+<script>
+const box = document.getElementById('box');
+document.getElementById('go').onclick = () => {
+  const url = document.getElementById('u').value.trim();
+  if (!url) return;
+  box.innerHTML = '<img src="https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=10&data=' + encodeURIComponent(url) +
+    '" style="width:360px;height:360px;background:#fff;border:1px solid var(--line);padding:10px" alt="QR">' +
+    '<div style="margin-top:10px;font-size:12.5px;color:var(--muted);word-break:break-all">' + url.replace(/</g,'&lt;') + '</div>';
+};
+</script>
+</body>
+</html>

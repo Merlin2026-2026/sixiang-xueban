@@ -1,0 +1,62 @@
+﻿<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>项目说明 · 思政学伴</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar"><div class="topbar-in">
+  <div class="brand"><b>思政学伴</b><span>ABOUT</span></div>
+  <nav class="nav">
+    <a href="index.html">检索</a>
+    <a href="library.html">教材库</a>
+    <a href="dashboard.html">教师看板</a>
+    <a href="diagnosis.html">作业诊断</a>
+    <a href="wall.html">提问墙</a>
+    <a href="about.html" aria-current="page">项目说明</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+  <section class="hero" style="padding-bottom:4px">
+    <div class="kicker">03 — ABOUT</div>
+    <h1 class="display" style="font-size:clamp(28px,4vw,40px)">为什么是检索，<br>而不是一个聊天机器人。</h1>
+  </section>
+
+  <div class="prose">
+    <h2>问题</h2>
+    <p>思政课的很多疑问是“不成问题的问题”——“集体主义是不是要求无条件牺牲”这种话，课堂上问出来显得幼稚，课后问老师又怕打扰。
+    与此同时，老师并不知道学生卡在哪：作业与考试是滞后的结果，不是实时的困惑。</p>
+    <p>我们把这两端接起来：学生问，系统给原文；答不了的标记给老师；所有问题沉淀成教师端的看板。</p>
+
+    <h2>做法</h2>
+    <ol>
+      <li><b>切块</b>：教材/讲义按“标题 + 一段话”切，一题一块。</li>
+      <li><b>检索</b>：字级二元组 + IDF，标题命中权重更高；只返回有真实词重叠的段落。</li>
+      <li><b>边界</b>：找不到就说找不到；作业、学分、考试时间直接转老师，不猜。</li>
+      <li><b>回流</b>：日志进教师看板；搜不到的问题成为补语料的清单。</li>
+    </ol>
+
+    <h2>为什么不用大模型自由发挥</h2>
+    <p>思政课的回答需要可解释、可回溯：每条答案能指回教材的哪一段，老师才能判断它对不对。
+    检索式的优势是零幻觉、可核对；代价是“不会推理”——所以下一步是在“检索不到就承认”的约束下接语义模型，而不是用它替掉检索。</p>
+
+    <h2 id="limits">边界与伦理</h2>
+    <ul>
+      <li>语料必须来自本课程教材与教师讲义，需要授权；这里是示例语料。</li>
+      <li>不替代教师，也不做心理危机干预；出现明确风险表述一律转人工。</li>
+      <li>日志只存问题文本与时间，不绑定姓名学号；展示用聚合数据。</li>
+    </ul>
+
+    <h2>目前的数字（演示）</h2>
+    <p>语料 64 段；演示提问 24 条：检索到 17、搜不到 3、转人工 4。
+    规则评分与教师评分的一致性检验：<b>r = 0.503</b>，平均绝对误差 0.98 分（满分 10），系统偏差 −0.98 分。
+    偏差为负，说明规则评分认不出同义改写——这正是下一步需要语义模型的理由。</p>
+  </div>
+
+  <div class="foot">纯静态：无需服务器、无需联网，双击 index.html 即可演示。语料在 corpus/，日志在 data/。</div>
+</main>
+</body>
+</html>

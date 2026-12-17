@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>思政学伴 · 课程知识检索</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar"><div class="topbar-in">
+  <div class="brand"><b>思政学伴</b><span>COURSE RETRIEVAL</span></div>
+  <nav class="nav">
+    <a href="index.html" aria-current="page">检索</a>
+    <a href="library.html">教材库</a>
+    <a href="dashboard.html">教师看板</a>
+    <a href="diagnosis.html">作业诊断</a>
+    <a href="wall.html">提问墙</a>
+    <a href="about.html">项目说明</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="kicker">01 — SEARCH</div>
+    <h1 class="display">把问题问清楚，<br>比得到答案更要紧。</h1>
+    <p class="lede">输入一个概念或一句困惑，返回<em>教材里最相关的几段原文</em>。不生成、不编造；找不到就说找不到。</p>
+
+    <div class="search">
+      <input id="q" type="text" placeholder="比如：集体主义是不是要求牺牲个人" autocomplete="off" spellcheck="false">
+      <button id="go">检索</button>
+    </div>
+    <div class="shortcuts">
+      <span><kbd>/</kbd> 聚焦</span>
+      <span><kbd>Enter</kbd> 检索</span>
+      <span><kbd>Esc</kbd> 清空</span>
+      <span id="count"></span>
+    </div>
+
+    <div class="chips" id="bookChips" style="margin-top:16px"></div>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <section id="out"></section>
+
+  <section class="sections">
+    <div class="section"><h4>检索范围</h4><p id="scope">教材库与示例语料，标题命中加权，正文按字级二元组匹配。</p></div>
+    <div class="section"><h4>边界</h4><p>作业、学分、考试时间这类事务问题不猜，直接转老师。</p></div>
+    <div class="section"><h4>回流</h4><p>每次提问都记录；“搜不到”的问题进入教师端，成为补语料的清单。</p></div>
+  </section>
+
+  <div class="tip">找不到想要的？<a href="about.html#limits">看边界说明</a> · 或点结果里的「不是它，问老师」。</div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script src="corpus.js"></script>
+<script src="books.js"></script>
+<script src="search.js"></script>
+<script>
+const CORPUS = window.SX_CORPUS || [];
+const BOOKS = window.SX_BOOKS || [];
+const IDX = window.SXSearch.buildIndex(CORPUS);
+const out = document.getElementById('out');
+const qEl = document.getElementById('q');
+document.getElementById('count').textContent = '语料 ' + CORPUS.length + ' 段 / ' + BOOKS.length + ' 本';
+document.getElementById('scope').textContent = '教材库：' + (BOOKS.map((b) => b.title).join('、') || '暂无') + '。标题命中加权，正文按字级二元组匹配。';
+
+let filterBook = '';
+document.getElementById('bookChips').innerHTML =
+  `<span class="chip on" data-book="">全部</span>` +
+  BOOKS.map((b) => `<span class="chip" data-book="${b.id}">${b.title}</span>`).join('');
+document.querySelectorAll('#bookChips .chip').forEach((c) => c.onclick = () => {
+  filterBook = c.dataset.book;
+  document.querySelectorAll('#bookChips .chip').forEach((x) => x.classList.toggle('on', x.dataset.book === filterBook));
+  if (qEl.value.trim()) run();
+});
+
+const samples = ['集体主义是不是要牺牲个人','人的本质是什么','实践为什么是检验真理的标准','四个自信是哪四个','什么是三全育人','内卷和躺平怎么用思政课解释'];
+document.getElementById('chips').innerHTML = samples.map((s) => `<span class="chip">${s}</span>`).join('');
+document.querySelectorAll('#chips .chip').forEach((c) => c.addEventListener('click', () => { qEl.value = c.textContent; run(); }));
+
+function esc(s){return String(s).replace(/[&<>"]/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),1400);}
+function bookTitle(id){const b=BOOKS.find(x=>x.id===id);return b?b.title:'';}
+
+function run() {
+  const q = qEl.value.trim();
+  if (!q) { out.innerHTML = ''; return; }
+  let results = window.SXSearch.search(q, CORPUS, IDX, 8);
+  if (filterBook) results = results.filter((r) => r.book === filterBook).slice(0, 5);
+  else results = results.slice(0, 5);
+  if (!results.length) {
+    out.innerHTML = `<div class="empty"><b>没有找到相关的段落。</b>
+      <p>可能这部分还没进教材库，也可能关键词太泛。换一个更具体的说法试试——把「它」「这个」换成概念名。</p>
+      <button class="btn accent" id="askTeacher">转给老师</button></div>`;
+    document.getElementById('askTeacher').onclick = () => { toast('已记录，转给老师'); };
+    return;
+  }
+  const max = results[0].s || 1;
+  out.innerHTML = `<div class="results">
+    <div class="results-head"><b>最相关的 ${results.length} 段</b><span>${esc(q)}</span></div>
+    ${results.map((r, i) => `
+      <article class="result">
+        <div class="idx">${String(i + 1).padStart(2, '0')}</div>
+        <div>
+          <h3>${window.SXSearch.highlight(r.title, q)}</h3>
+          <p>${window.SXSearch.highlight(r.body, q)}</p>
+          <div class="meta">
+            <span>${esc(bookTitle(r.book) || r.book)}${r.loc ? ' · ' + esc(r.loc) : ''}</span>
+            <span class="rel"><i style="width:${Math.round((r.s / max) * 100)}%"></i></span>
+            <span>${Math.round((r.s / max) * 100)}%</span>
+            <span class="actions">
+              <a data-copy="${i}">复制</a>
+              <a data-ask="${i}">不是它，问老师</a>
+            </span>
+          </div>
+        </div>
+      </article>`).join('')}
+  </div>`;
+  out.querySelectorAll('[data-copy]').forEach((a) => a.onclick = () => {
+    const r = results[Number(a.dataset.copy)];
+    navigator.clipboard?.writeText(r.title + '\n' + r.body);
+    toast('已复制');
+  });
+  out.querySelectorAll('[data-ask]').forEach((a) => a.onclick = () => toast('已记录，转给老师'));
+}
+
+document.getElementById('go').onclick = run;
+qEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === '/' && document.activeElement !== qEl) { e.preventDefault(); qEl.focus(); }
+  if (e.key === 'Escape') { qEl.value = ''; out.innerHTML = ''; qEl.focus(); }
+});
+</script>
+</body>
+</html>

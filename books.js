@@ -1,0 +1,1 @@
+window.SX_BOOKS = [{"id":"思想道德与法治","title":"思想道德与法治","author":"","edition":"2023版","chunks":8,"chapters":4},{"id":"demo","title":"示例语料","author":"","edition":"","chunks":64,"chapters":0}];
