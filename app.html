@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>思政学伴 · 统一入口</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.gate{max-width:520px;margin:40px auto;border-top:1px solid var(--ink);padding-top:24px}
+.gate h2{font-family:var(--serif);font-size:20px;margin:0 0 6px}
+.gate p{color:var(--ink-2);font-size:13.5px;margin:0 0 18px}
+.gate label{display:block;font-size:12px;color:var(--muted);font-family:var(--mono);letter-spacing:.08em;margin:14px 0 6px}
+.gate input[type=text]{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:3px;font-size:15px;background:#fff;outline:none}
+.gate input:focus{border-color:var(--acc);box-shadow:0 0 0 4px rgba(180,57,26,.07)}
+.gate button{margin-top:16px;width:100%;padding:13px;border:0;border-radius:3px;background:var(--ink);color:#fff;font-size:15px;cursor:pointer}
+.gate button:hover{background:var(--acc)}
+.err{color:var(--acc);font-size:12.5px;margin-top:10px;min-height:18px}
+.demo{margin-top:18px;font-size:12px;color:var(--muted);line-height:1.9}
+.demo a{color:var(--acc);cursor:pointer;border-bottom:1px dotted var(--line)}
+.role{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:14px 0;margin-bottom:20px}
+.role b{font-family:var(--serif);font-size:18px}
+.role span{font-size:12px;color:var(--muted);font-family:var(--mono)}
+.role a{margin-left:auto;font-size:12.5px;color:var(--acc)}
+.wt{background:#fff;border:1px solid var(--line);border-radius:4px;padding:14px 16px;margin:16px 0}
+.wt textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:3px;padding:10px;font-size:14px;resize:vertical;outline:none}
+.wt .row{display:flex;gap:8px;margin-top:8px}
+.wt button{padding:9px 16px;border:0;border-radius:3px;background:var(--ink);color:#fff;cursor:pointer;font-size:14px}
+.wq{border-bottom:1px solid var(--line-2);padding:10px 0;display:flex;gap:10px;align-items:baseline;font-size:14px}
+.wq .v{font-family:var(--mono);font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:3px;padding:2px 8px;cursor:pointer;background:#fff}
+.wq .v:hover{border-color:var(--acc);color:var(--acc)}
+.wq .t{flex:1}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="topbar-in">
+  <div class="brand"><b>思政学伴</b><span>SIGN IN</span></div>
+  <nav class="nav">
+    <a href="index.html">检索</a>
+    <a href="library.html">教材库</a>
+    <a href="dashboard.html">看板</a>
+    <a href="diagnosis.html">诊断</a>
+    <a href="wall.html">提问墙</a>
+  </nav>
+</div></header>
+
+<main class="wrap" id="app"></main>
+
+<script src="corpus.js"></script>
+<script src="books.js"></script>
+<script src="stats.js"></script>
+<script src="search.js"></script>
+<script>
+const app = document.getElementById('app');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const KEY = 'sx-role';
+let role = localStorage.getItem(KEY) || '';
+
+// ---------- 角色判断（演示规则） ----------
+function detect(id) {
+  const s = id.trim();
+  if (!s) return null;
+  if (/^[Tt]\d{3,}/.test(s) || /^1\d{5,}$/.test(s)) return 'teacher';   // T0001 / 100001 → 老师
+  if (/^[UuDd]?\d{6,}$/.test(s)) return 'student';                      // U202541164 / 202541164 → 学生
+  return null;
+}
+
+// ---------- 统一入口 ----------
+function renderGate() {
+  app.innerHTML = `
+  <section class="gate">
+    <h2>输入学号或工号</h2>
+    <p>学生看到检索与提问墙；教师看到提问聚类、作业诊断。演示版按号码格式区分，正式使用需接入学校名单核验。</p>
+    <label>学号 / 工号</label>
+    <input id="sid" type="text" placeholder="学生：U202541164　　教师：T0001" autocomplete="off">
+    <button id="go">进入</button>
+    <div class="err" id="err"></div>
+    <div class="demo">
+      演示快捷入口：<a id="asStudent">以学生身份进入</a> · <a id="asTeacher">以教师身份进入</a><br>
+      规则：学生号形如 U202541164；教师号形如 T0001 或 100001。
+    </div>
+  </section>`;
+  document.getElementById('go').onclick = () => {
+    const id = document.getElementById('sid').value;
+    const r = detect(id);
+    if (!r) { document.getElementById('err').textContent = '号码格式不对：学生 U+数字，教师 T+数字 或 6 位数字。'; return; }
+    role = r; localStorage.setItem(KEY, r); localStorage.setItem('sx-id', id.trim());
+    render();
+  };
+  document.getElementById('sid').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('go').click(); });
+  document.getElementById('asStudent').onclick = () => { role = 'student'; localStorage.setItem(KEY, role); localStorage.setItem('sx-id', 'U202541164'); render(); };
+  document.getElementById('asTeacher').onclick = () => { role = 'teacher'; localStorage.setItem(KEY, role); localStorage.setItem('sx-id', 'T0001'); render(); };
+}
+
+// ---------- 提问墙（本地存储） ----------
+const WKEY = 'sx-wall';
+const seed = [
+  ['集体主义是不是要求个人无条件牺牲', 9],
+  ['实践为什么是检验真理的标准', 8],
+  ['四个自信到底是哪四个', 6],
+  ['内卷和躺平怎么用思政课解释', 7],
+];
+function wallLoad() {
+  let w = [];
+  try { w = JSON.parse(localStorage.getItem(WKEY) || '[]'); } catch {}
+  if (!w.length) {
+    w = seed.map(([q, v], i) => ({ id: 'seed' + i, q, votes: v, t: Date.now() }));
+    localStorage.setItem(WKEY, JSON.stringify(w));
+  }
+  return w;
+}
+function wallSave(w) { localStorage.setItem(WKEY, JSON.stringify(w)); }
+
+// ---------- 学生视图 ----------
+function renderStudent() {
+  const id = localStorage.getItem('sx-id') || '';
+  app.innerHTML = `
+  <div class="role"><b>学生端</b><span>${esc(id)}</span><a id="out">退出</a></div>
+  <section class="hero" style="padding:0 0 8px">
+    <div class="kicker">SEARCH</div>
+    <h1 class="display" style="font-size:clamp(24px,4vw,34px)">问一个概念，<br>拿回教材原话。</h1>
+    <div class="search"><input id="q" type="text" placeholder="比如：人的本质是什么"><button id="go">检索</button></div>
+    <div class="chips" id="chips2"></div>
+  </section>
+  <section id="out2"></section>
+  <section class="wt">
+    <div class="kicker" style="margin:0 0 8px">提问墙 · 匿名</div>
+    <textarea id="wq" placeholder="我卡在……（老师会看到票数最高的）"></textarea>
+    <div class="row"><button id="wp">发布</button><span style="font-size:12px;color:var(--muted)">匿名，只存问题和时间</span></div>
+  </section>
+  <section id="wlist"></section>`;
+  document.getElementById('out').onclick = () => { localStorage.removeItem(KEY); role = ''; render(); };
+  const q = document.getElementById('q');
+  const chips = ['集体主义是不是要牺牲个人','人的本质是什么','实践是检验真理的标准','四个自信是哪四个'];
+  document.getElementById('chips2').innerHTML = chips.map((s) => `<span class="chip">${s}</span>`).join('');
+  document.querySelectorAll('#chips2 .chip').forEach((c) => c.onclick = () => { q.value = c.textContent; run(); });
+  document.getElementById('go').onclick = run;
+  q.addEventListener('keydown', (e) => { if (e.key === 'Enter') run(); });
+
+  const CORPUS = window.SX_CORPUS || [];
+  const IDX = window.SXSearch.buildIndex(CORPUS);
+  function run() {
+    const v = q.value.trim(); if (!v) return;
+    const res = window.SXSearch.search(v, CORPUS, IDX, 5);
+    const box = document.getElementById('out2');
+    if (!res.length) { box.innerHTML = `<div class="empty"><b>没找到相关段落。</b><p>换个更具体的说法，或到提问墙贴出来。</p></div>`; return; }
+    const max = res[0].s;
+    box.innerHTML = `<div class="results">${res.map((r, i) => `<article class="result"><div class="idx">${String(i+1).padStart(2,'0')}</div><div><h3>${window.SXSearch.highlight(r.title, v)}</h3><p>${window.SXSearch.highlight(r.body, v)}</p><div class="meta"><span>${esc(r.book === 'demo' ? '示例语料' : r.book)}${r.loc ? ' · ' + esc(r.loc) : ''}</span><span class="rel"><i style="width:${Math.round(r.s/max*100)}%"></i></span></div></div></article>`).join('')}</div>`;
+  }
+  function drawWall() {
+    const w = wallLoad().slice().sort((a, b) => b.votes - a.votes).slice(0, 10);
+    document.getElementById('wlist').innerHTML = w.map((x) => `<div class="wq"><span class="v" data-id="${x.id}">${x.votes} 票</span><span class="t">${esc(x.q)}</span></div>`).join('');
+    document.querySelectorAll('#wlist .v').forEach((v) => v.onclick = () => {
+      const all = wallLoad(); const it = all.find((x) => x.id === v.dataset.id); if (it) { it.votes++; wallSave(all); drawWall(); }
+    });
+  }
+  document.getElementById('wp').onclick = () => {
+    const t = document.getElementById('wq').value.trim(); if (!t) return;
+    const all = wallLoad(); all.push({ id: 'q' + Date.now(), q: t, votes: 0, t: Date.now() }); wallSave(all);
+    document.getElementById('wq').value = ''; drawWall();
+  };
+  drawWall();
+}
+
+// ---------- 教师视图 ----------
+function renderTeacher() {
+  const id = localStorage.getItem('sx-id') || '';
+  const S = window.SX_STATS || { total: 0, results: 0, nohit: 0, handoff: 0, terms: [], hours: [] };
+  app.innerHTML = `
+  <div class="role"><b>教师端</b><span>${esc(id)}</span><a id="out">退出</a></div>
+  <div class="kpis">
+    <div class="kpi"><b>${S.total}</b><span>累计提问</span></div>
+    <div class="kpi"><b>${S.results}</b><span>检索到内容</span></div>
+    <div class="kpi"><b>${S.nohit}</b><span>搜不到</span></div>
+    <div class="kpi"><b>${S.handoff}</b><span>转人工</span></div>
+  </div>
+  <section class="panel"><h2>学生提问墙（本机）</h2><div id="twall"></div></section>
+  <section class="panel"><h2>快捷</h2>
+    <p style="font-size:13.5px;color:var(--ink-2)">看板 · 诊断 · 教材库</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">
+      <a class="btn" href="dashboard.html">完整看板</a>
+      <a class="btn" href="diagnosis.html">作业诊断</a>
+      <a class="btn" href="library.html">教材库</a>
+    </div>
+  </section>`;
+  document.getElementById('out').onclick = () => { localStorage.removeItem(KEY); role = ''; render(); };
+  const w = wallLoad().slice().sort((a, b) => b.votes - a.votes);
+  document.getElementById('twall').innerHTML = w.length
+    ? w.map((x) => `<div class="wq"><span class="v" data-id="${x.id}">${x.votes} 票</span><span class="t">${esc(x.q)}</span></div>`).join('')
+    : '<div style="color:var(--muted)">还没有提问</div>';
+  document.querySelectorAll('#twall .v').forEach((v) => v.onclick = () => {
+    const all = wallLoad(); const it = all.find((x) => x.id === v.dataset.id); if (it) { it.votes++; wallSave(all); render(); }
+  });
+}
+
+function render() {
+  if (role === 'student') return renderStudent();
+  if (role === 'teacher') return renderTeacher();
+  renderGate();
+}
+render();
+</script>
+</body>
+</html>
